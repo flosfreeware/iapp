@@ -21,7 +21,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory) // no Dock icon and no menu-bar item
-        commandPressInterceptor = CommandPressInterceptor { [weak self] in self?.launcher.toggle() }
+        commandPressInterceptor = CommandPressInterceptor(
+            action: { [weak self] in self?.launcher.toggle() },
+            commandDownAction: { [weak self] in self?.launcher.hideIfVisible() ?? false }
+        )
 
         if InstallationState.isFirstLaunch {
             info.showInstallation()

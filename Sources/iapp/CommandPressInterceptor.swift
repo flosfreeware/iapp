@@ -6,14 +6,17 @@ import CoreGraphics
 /// modifier. It observes events only; all normal keyboard input passes through.
 final class CommandPressInterceptor {
     private let action: () -> Void
+    private let commandDownAction: () -> Bool
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var commandIsDown = false
     private var commandWasUsed = false
+    private var suppressReleaseAction = false
     private(set) var isEnabled = false
 
-    init(action: @escaping () -> Void) {
+    init(action: @escaping () -> Void, commandDownAction: @escaping () -> Bool = { false }) {
         self.action = action
+        self.commandDownAction = commandDownAction
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         guard AXIsProcessTrustedWithOptions(options) else { return }
         // Input Monitoring is a separate TCC permission on current macOS.
@@ -67,9 +70,11 @@ final class CommandPressInterceptor {
         if event.flags.contains(.maskCommand) {
             commandIsDown = true
             commandWasUsed = false
+            suppressReleaseAction = commandDownAction()
         } else if commandIsDown {
             commandIsDown = false
-            if !commandWasUsed { DispatchQueue.main.async { self.action() } }
+            if !commandWasUsed && !suppressReleaseAction { DispatchQueue.main.async { self.action() } }
+            suppressReleaseAction = false
         }
     }
 }

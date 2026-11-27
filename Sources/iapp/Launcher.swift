@@ -17,6 +17,13 @@ final class LauncherController {
         }
     }
 
+    /// Returns true when an already-visible search bar was dismissed.
+    func hideIfVisible() -> Bool {
+        guard launcherIsVisible else { return false }
+        hide()
+        return true
+    }
+
     func show() {
         guard !launcherIsVisible else { return }
         catalog.refresh()
