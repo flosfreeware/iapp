@@ -21,16 +21,15 @@ final class AppCatalog {
 
     private func scan() {
         let roots = [
+            "~/Applications",
             "/Applications",
             "/System/Applications",
             "/System/Applications/Utilities",
-            "/System/Library/CoreServices",
             "/Applications/Xcode.app/Contents/Applications",
-            "~/Applications",
         ]
             .map { NSString(string: $0).expandingTildeInPath }
             .map(URL.init(fileURLWithPath:))
-        var found = Set<LaunchableApp>()
+        var found: [String: LaunchableApp] = [:]
 
         for root in roots {
             // DirectoryEnumerator can omit a top-level app package when asked to
@@ -54,15 +53,21 @@ final class AppCatalog {
                 register(url, into: &found)
             }
         }
-        apps = found.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        // Finder is a real, user-facing application but lives among CoreServices
+        // helpers and agents, so index it without scanning that noisy directory.
+        register(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), into: &found)
+        apps = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    private func register(_ url: URL, into apps: inout Set<LaunchableApp>) {
-        // CoreServices contains this internal helper alongside actual apps. It
-        // is not the user-facing System Settings application.
-        guard url.lastPathComponent != "SettingsPlaceholder.app" else { return }
-        let name = url.deletingPathExtension().lastPathComponent
-        apps.insert(LaunchableApp(name: name, url: url))
+    private func register(_ url: URL, into apps: inout [String: LaunchableApp]) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let bundle = Bundle(url: url)
+        let key = bundle?.bundleIdentifier ?? url.resolvingSymlinksInPath().path
+        guard apps[key] == nil else { return }
+        let name = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
+            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
+            ?? url.deletingPathExtension().lastPathComponent
+        apps[key] = LaunchableApp(name: name, url: url)
     }
 
     private func normalize(_ text: String) -> String {
