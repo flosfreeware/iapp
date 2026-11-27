@@ -58,6 +58,9 @@ final class AppCatalog {
     }
 
     private func register(_ url: URL, into apps: inout Set<LaunchableApp>) {
+        // CoreServices contains this internal helper alongside actual apps. It
+        // is not the user-facing System Settings application.
+        guard url.lastPathComponent != "SettingsPlaceholder.app" else { return }
         let name = url.deletingPathExtension().lastPathComponent
         apps.insert(LaunchableApp(name: name, url: url))
     }
