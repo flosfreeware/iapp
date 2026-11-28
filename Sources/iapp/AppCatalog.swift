@@ -64,9 +64,10 @@ final class AppCatalog {
         let bundle = Bundle(url: url)
         let key = bundle?.bundleIdentifier ?? url.resolvingSymlinksInPath().path
         guard apps[key] == nil else { return }
-        let name = (bundle?.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)
-            ?? (bundle?.object(forInfoDictionaryKey: "CFBundleName") as? String)
-            ?? url.deletingPathExtension().lastPathComponent
+        // The bundle filename carries the user-facing product name. Some apps
+        // (notably Visual Studio Code) use a terse internal display name such
+        // as “Code”, which makes their full product name unsearchable.
+        let name = url.deletingPathExtension().lastPathComponent
         apps[key] = LaunchableApp(name: name, url: url)
     }
 
