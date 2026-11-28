@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 import SwiftUI
 
 final class LauncherController {
@@ -8,6 +9,7 @@ final class LauncherController {
     private var escapeMonitor: Any?
     private var workspaceActivationObserver: NSObjectProtocol?
     private var launcherIsVisible = false
+    private let logger = Logger(subsystem: "com.iapp.launcher", category: "launcher")
 
     func toggle() {
         if launcherIsVisible {
@@ -26,8 +28,7 @@ final class LauncherController {
 
     func show() {
         guard !launcherIsVisible else { return }
-        catalog.refresh()
-        let model = LauncherModel(catalog: catalog, dismiss: { [weak self] in self?.hide() })
+        let model = LauncherModel(dismiss: { [weak self] in self?.hide() })
         self.model = model
         let panel = LauncherPanel(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 120),
@@ -65,9 +66,16 @@ final class LauncherController {
             self?.hide()
         }
         panel.makeKeyAndOrderFront(nil)
+        logger.debug("Search bar opened")
+        DispatchQueue.global(qos: .utility).async { [weak self, weak model] in
+            guard let self else { return }
+            let apps = self.catalog.scan()
+            DispatchQueue.main.async { model?.replaceApps(apps) }
+        }
     }
 
     func hide() {
+        let startedAt = Date()
         panel?.orderOut(nil)
         launcherIsVisible = false
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
@@ -76,17 +84,17 @@ final class LauncherController {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivationObserver)
         }
         workspaceActivationObserver = nil
+        logger.debug("Search bar closed in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
     }
 }
 
 final class LauncherModel: ObservableObject {
     @Published var query = "" { didSet { refresh() } }
     @Published private(set) var match: LaunchableApp?
-    private let catalog: AppCatalog
+    private var apps: [LaunchableApp] = []
     private let dismiss: () -> Void
 
-    init(catalog: AppCatalog, dismiss: @escaping () -> Void) {
-        self.catalog = catalog
+    init(dismiss: @escaping () -> Void) {
         self.dismiss = dismiss
         refresh()
     }
@@ -99,7 +107,12 @@ final class LauncherModel: ObservableObject {
 
     func cancel() { dismiss() }
 
-    private func refresh() { match = catalog.bestMatch(for: query) }
+    func replaceApps(_ apps: [LaunchableApp]) {
+        self.apps = apps
+        refresh()
+    }
+
+    private func refresh() { match = AppCatalog.bestMatch(for: query, in: apps) }
 }
 
 private struct LauncherView: View {

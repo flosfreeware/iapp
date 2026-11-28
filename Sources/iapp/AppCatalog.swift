@@ -1,4 +1,5 @@
 import AppKit
+import OSLog
 
 struct LaunchableApp: Hashable {
     let name: String
@@ -6,13 +7,12 @@ struct LaunchableApp: Hashable {
     let searchNames: [String]
 }
 
-/// A fresh in-memory index is built only when the search bar opens.
+/// A fresh index is built whenever the search bar opens. Call `scan()` away
+/// from the UI thread because filesystem enumeration can occasionally stall.
 final class AppCatalog {
-    private var apps: [LaunchableApp] = []
+    private let logger = Logger(subsystem: "com.iapp.launcher", category: "catalog")
 
-    func refresh() { scan() }
-
-    func bestMatch(for query: String) -> LaunchableApp? {
+    static func bestMatch(for query: String, in apps: [LaunchableApp]) -> LaunchableApp? {
         let normalizedQuery = normalize(query)
         guard !normalizedQuery.isEmpty else { return nil }
         let ranked = apps.map { app in
@@ -25,7 +25,8 @@ final class AppCatalog {
         return best.0
     }
 
-    private func scan() {
+    func scan() -> [LaunchableApp] {
+        let startedAt = Date()
         let roots = [
             "~/Applications",
             "/Applications",
@@ -62,7 +63,9 @@ final class AppCatalog {
         // Finder is a real, user-facing application but lives among CoreServices
         // helpers and agents, so index it without scanning that noisy directory.
         register(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), into: &found)
-        apps = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        let apps = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        logger.debug("Catalog scan found \(apps.count, privacy: .public) apps in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
+        return apps
     }
 
     private func register(_ url: URL, into apps: inout [String: LaunchableApp]) {
@@ -88,13 +91,13 @@ final class AppCatalog {
         )
     }
 
-    private func normalize(_ text: String) -> String {
+    private static func normalize(_ text: String) -> String {
         text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) }
             .map(String.init).joined()
     }
 
-    private func score(_ query: String, against candidate: String) -> Int {
+    private static func score(_ query: String, against candidate: String) -> Int {
         if query == candidate { return 100_000 }
         if candidate.hasPrefix(query) { return 80_000 - candidate.count }
         if candidate.contains(query) { return 70_000 - candidate.count }
@@ -104,7 +107,7 @@ final class AppCatalog {
         return max(0, 10_000 - distance * 1_000 - abs(query.count - candidate.count) * 100)
     }
 
-    private func subsequenceScore(_ needle: String, _ haystack: String) -> Int? {
+    private static func subsequenceScore(_ needle: String, _ haystack: String) -> Int? {
         var index = haystack.startIndex
         var gaps = 0
         for char in needle {
@@ -115,7 +118,7 @@ final class AppCatalog {
         return 10_000 - gaps
     }
 
-    private func levenshtein(_ left: String, _ right: String) -> Int {
+    private static func levenshtein(_ left: String, _ right: String) -> Int {
         let a = Array(left), b = Array(right)
         var row = Array(0...b.count)
         for (i, x) in a.enumerated() {

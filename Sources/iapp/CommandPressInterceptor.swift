@@ -1,6 +1,7 @@
 import ApplicationServices
 import Carbon.HIToolbox
 import CoreGraphics
+import OSLog
 
 /// Opens the launcher for a Command press/release that was not used as a
 /// modifier. It observes events only; all normal keyboard input passes through.
@@ -13,6 +14,7 @@ final class CommandPressInterceptor {
     private var commandWasUsed = false
     private var suppressReleaseAction = false
     private(set) var isEnabled = false
+    private let logger = Logger(subsystem: "com.iapp.launcher", category: "shortcut")
 
     init(action: @escaping () -> Void, commandDownAction: @escaping () -> Bool = { false }) {
         self.action = action
@@ -71,9 +73,13 @@ final class CommandPressInterceptor {
             commandIsDown = true
             commandWasUsed = false
             suppressReleaseAction = commandDownAction()
+            logger.debug("Command down; immediate close=\(self.suppressReleaseAction, privacy: .public)")
         } else if commandIsDown {
             commandIsDown = false
-            if !commandWasUsed && !suppressReleaseAction { DispatchQueue.main.async { self.action() } }
+            if !commandWasUsed && !suppressReleaseAction {
+                logger.debug("Command released alone; toggling search bar")
+                DispatchQueue.main.async { self.action() }
+            }
             suppressReleaseAction = false
         }
     }
