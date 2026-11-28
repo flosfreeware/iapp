@@ -3,6 +3,7 @@ import AppKit
 struct LaunchableApp: Hashable {
     let name: String
     let url: URL
+    let searchNames: [String]
 }
 
 /// A fresh in-memory index is built only when the search bar opens.
@@ -14,7 +15,12 @@ final class AppCatalog {
     func bestMatch(for query: String) -> LaunchableApp? {
         let normalizedQuery = normalize(query)
         guard !normalizedQuery.isEmpty else { return nil }
-        let ranked = apps.map { app in (app, score(normalizedQuery, against: normalize(app.name))) }
+        let ranked = apps.map { app in
+            let bestScore = app.searchNames
+                .map { score(normalizedQuery, against: normalize($0)) }
+                .max() ?? 0
+            return (app, bestScore)
+        }
         guard let best = ranked.max(by: { $0.1 < $1.1 }), best.1 >= 6_000 else { return nil }
         return best.0
     }
@@ -68,7 +74,18 @@ final class AppCatalog {
         // (notably Visual Studio Code) use a terse internal display name such
         // as “Code”, which makes their full product name unsearchable.
         let name = url.deletingPathExtension().lastPathComponent
-        apps[key] = LaunchableApp(name: name, url: url)
+        var searchNames = [name]
+        for key in ["CFBundleDisplayName", "CFBundleName"] {
+            if let value = bundle?.object(forInfoDictionaryKey: key) as? String { searchNames.append(value) }
+        }
+        if let alternateNames = bundle?.object(forInfoDictionaryKey: "CFBundleAlternateNames") as? [String] {
+            searchNames.append(contentsOf: alternateNames)
+        }
+        apps[key] = LaunchableApp(
+            name: name,
+            url: url,
+            searchNames: Array(Set(searchNames))
+        )
     }
 
     private func normalize(_ text: String) -> String {
