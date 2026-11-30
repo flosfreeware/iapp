@@ -28,6 +28,9 @@ final class CommandPressInterceptor {
 
         let mask = (CGEventMask(1) << CGEventType.flagsChanged.rawValue)
             | (CGEventMask(1) << CGEventType.keyDown.rawValue)
+            | (CGEventMask(1) << CGEventType.leftMouseDown.rawValue)
+            | (CGEventMask(1) << CGEventType.rightMouseDown.rawValue)
+            | (CGEventMask(1) << CGEventType.otherMouseDown.rawValue)
         tap = CGEvent.tapCreate(
             tap: .cgSessionEventTap,
             place: .headInsertEventTap,
@@ -61,7 +64,9 @@ final class CommandPressInterceptor {
             return
         }
 
-        if type == .keyDown, commandIsDown {
+        if (type == .keyDown || type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown),
+            commandIsDown
+        {
             commandWasUsed = true
             return
         }
