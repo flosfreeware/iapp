@@ -180,40 +180,55 @@ final class LauncherModel: ObservableObject {
 private struct LauncherView: View {
     @ObservedObject var model: LauncherModel
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 20, weight: .medium))
-                    .foregroundStyle(.secondary)
-                Text(model.query.isEmpty ? "Search application" : model.query)
-                    .font(.system(size: 27, weight: .regular, design: .rounded))
-                    .foregroundStyle(model.query.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+    private var isExpanded: Bool { !model.query.isEmpty }
+    private var queryFont: Font { .system(size: 27, weight: .regular, design: .rounded) }
 
-            if !model.query.isEmpty {
-                HStack(spacing: 11) {
-                    if let match = model.match {
-                        AppIcon(app: match)
-                        Text(match.name)
-                            .font(.system(size: 18, weight: .semibold))
-                    } else {
-                        Image(systemName: "return")
-                        Text("No matching application")
-                    }
-                    Spacer()
-                    Text("esc to cancel")
-                        .font(.caption)
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(.regularMaterial)
+
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 20, weight: .medium))
                         .foregroundStyle(.secondary)
+                    ZStack(alignment: .leading) {
+                        Text("Search application")
+                            .font(queryFont)
+                            .foregroundStyle(.secondary)
+                            .opacity(model.query.isEmpty ? 1 : 0)
+                        Text(model.query)
+                            .font(queryFont)
+                            .foregroundStyle(.primary)
+                    }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-        .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(model.match == nil ? .secondary : .primary)
+
+                if isExpanded {
+                    HStack(spacing: 11) {
+                        if let match = model.match {
+                            AppIcon(app: match)
+                            Text(match.name)
+                                .font(.system(size: 18, weight: .semibold))
+                        } else {
+                            Image(systemName: "return")
+                            Text("No matching application")
+                        }
+                        Spacer()
+                        Text("esc to cancel")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(model.match == nil ? .secondary : .primary)
+                }
             }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 17)
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 17)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(width: 560, height: isExpanded ? 112 : 76)
     }
 }
 
