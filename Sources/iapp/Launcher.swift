@@ -32,7 +32,7 @@ final class LauncherController {
         let model = LauncherModel(dismiss: { [weak self] in self?.hide() })
         self.model = model
         let panel = LauncherPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 120),
+            contentRect: NSRect(x: 0, y: 0, width: 560, height: 132),
             styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -147,11 +147,11 @@ private struct LauncherView: View {
             }
 
             if !model.query.isEmpty {
-                HStack(spacing: 8) {
+                HStack(spacing: 11) {
                     if let match = model.match {
                         AppIcon(app: match)
                         Text(match.name)
-                            .font(.system(size: 14, weight: .medium))
+                            .font(.system(size: 18, weight: .semibold))
                     } else {
                         Image(systemName: "return")
                         Text("No matching application")
@@ -161,7 +161,7 @@ private struct LauncherView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                .font(.system(size: 14, weight: .medium))
+        .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(model.match == nil ? .secondary : .primary)
             }
         }
@@ -179,7 +179,7 @@ private struct AppIcon: View {
         Image(nsImage: image)
             .resizable()
             .interpolation(.high)
-            .frame(width: 22, height: 22)
+            .frame(width: 30, height: 30)
     }
 
     private var image: NSImage {
