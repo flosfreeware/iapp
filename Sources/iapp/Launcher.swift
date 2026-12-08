@@ -198,9 +198,18 @@ private struct LauncherView: View {
                             .font(queryFont)
                             .foregroundStyle(.secondary)
                             .opacity(model.query.isEmpty ? 1 : 0)
-                        Text(model.query)
-                            .font(queryFont)
-                            .foregroundStyle(.primary)
+                        HStack(spacing: 1) {
+                            Text(model.query)
+                                .font(queryFont)
+                                .foregroundStyle(.primary)
+                            TimelineView(.periodic(from: .now, by: 0.5)) { timeline in
+                                let isVisible = Int(timeline.date.timeIntervalSinceReferenceDate * 2).isMultiple(of: 2)
+                                RoundedRectangle(cornerRadius: 1)
+                                    .fill(.primary)
+                                    .frame(width: 2, height: 29)
+                                    .opacity(isVisible ? 0.9 : 0)
+                            }
+                        }
                     }
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
