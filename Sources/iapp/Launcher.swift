@@ -184,7 +184,7 @@ private struct LauncherView: View {
     private var queryFont: Font { .system(size: 27, weight: .regular, design: .rounded) }
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .topLeading) {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(.regularMaterial)
 
@@ -238,6 +238,7 @@ private struct LauncherView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: 560, height: isExpanded ? 96 : 64)
     }
