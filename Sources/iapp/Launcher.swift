@@ -32,6 +32,26 @@ final class LauncherController {
         return true
     }
 
+    /// Returns true when iapp consumed the key instead of the foreground app.
+    func handleKey(keyCode: Int64, text: String?) -> Bool {
+        guard launcherIsVisible, !NSEvent.modifierFlags.contains(.command) else { return false }
+        switch keyCode {
+        case 53: // Escape
+            model?.cancel()
+            return true
+        case 36, 76: // Return and keypad Enter
+            model?.openMatch()
+            return true
+        case 51: // Delete
+            model?.deleteBackward()
+            return true
+        default:
+            guard let text, !text.isEmpty, text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return false }
+            model?.append(text)
+            return true
+        }
+    }
+
     func show(forceVisible: Bool) {
         guard !launcherIsVisible else { return }
         let model = LauncherModel(dismiss: { [weak self] in self?.hide() })
@@ -68,12 +88,6 @@ final class LauncherController {
         launcherIsVisible = true
         scanGeneration &+= 1
         let currentScanGeneration = scanGeneration
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard event.keyCode == 53 else { return event } // kVK_Escape
-            self?.hide()
-            return nil
-        }
         workspaceActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
             object: nil,
@@ -81,7 +95,7 @@ final class LauncherController {
         ) { [weak self] _ in
             self?.hide()
         }
-        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
         logger.notice("Search bar opened; invisible=\(isInvisible, privacy: .public)")
         let catalog = catalog
         DispatchQueue.global(qos: .utility).async { [weak self, weak model] in
@@ -105,8 +119,6 @@ final class LauncherController {
         panel?.alphaValue = 0
         panel?.ignoresMouseEvents = true
         panel?.makeFirstResponder(nil)
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = nil
         if let workspaceActivationObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivationObserver)
         }
@@ -141,6 +153,13 @@ final class LauncherModel: ObservableObject {
         dismiss()
     }
 
+    func append(_ text: String) { query += text }
+
+    func deleteBackward() {
+        guard !query.isEmpty else { return }
+        query.removeLast()
+    }
+
     func replaceApps(_ apps: [LaunchableApp]) {
         self.apps = apps
         refresh()
@@ -158,12 +177,10 @@ private struct LauncherView: View {
                 Image(systemName: "magnifyingglass")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(.secondary)
-                LauncherTextField(
-                    text: $model.query,
-                    submit: model.openMatch,
-                    cancel: model.cancel
-                )
-                .frame(maxWidth: .infinity)
+                Text(model.query.isEmpty ? "Search application" : model.query)
+                    .font(.system(size: 27, weight: .regular, design: .rounded))
+                    .foregroundStyle(model.query.isEmpty ? .secondary : .primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
 
             if !model.query.isEmpty {
@@ -215,7 +232,7 @@ private struct AppIcon: View {
 private final class LauncherPanel: NSPanel {
     var cancelHandler: (() -> Void)?
     var resignHandler: (() -> Void)?
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
     override func cancelOperation(_ sender: Any?) { cancelHandler?() }
     override func resignKey() {
@@ -224,60 +241,3 @@ private final class LauncherPanel: NSPanel {
     }
 }
 
-private struct LauncherTextField: NSViewRepresentable {
-    @Binding var text: String
-    let submit: () -> Void
-    let cancel: () -> Void
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField()
-        field.placeholderString = "Search application"
-        let baseFont = NSFont.systemFont(ofSize: 27, weight: .regular)
-        field.font = NSFont(descriptor: baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor, size: 27)
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.delegate = context.coordinator
-        field.target = context.coordinator
-        field.action = #selector(Coordinator.submit)
-        DispatchQueue.main.async { field.window?.makeFirstResponder(field) }
-        return field
-    }
-
-    func updateNSView(_ field: NSTextField, context: Context) {
-        if field.stringValue != text { field.stringValue = text }
-    }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: LauncherTextField
-        private let logger = Logger(subsystem: "com.iapp.launcher", category: "input")
-        init(_ parent: LauncherTextField) { self.parent = parent }
-
-        func controlTextDidChange(_ notification: Notification) {
-            guard let field = notification.object as? NSTextField else { return }
-            parent.text = field.stringValue
-        }
-
-        @objc func submit() { parent.submit() }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            switch commandSelector {
-            case #selector(NSResponder.insertNewline(_:)):
-                // Handle Return here instead of relying on NSTextField's
-                // end-editing target/action path, which can be delayed for a
-                // non-activating panel under system load.
-                logger.notice("Return received; opening match immediately")
-                parent.submit()
-                return true
-            case #selector(NSResponder.cancelOperation(_:)):
-                logger.notice("Escape received; closing immediately")
-                parent.cancel()
-                return true
-            default:
-                return false
-            }
-        }
-    }
-}

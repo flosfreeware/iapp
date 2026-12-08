@@ -1,4 +1,5 @@
 import ApplicationServices
+import AppKit
 import Carbon.HIToolbox
 import CoreGraphics
 import OSLog
@@ -8,6 +9,7 @@ import OSLog
 final class CommandPressInterceptor {
     private let action: () -> Void
     private let commandDownAction: () -> Bool
+    private let launcherKeyAction: (Int64, String?) -> Bool
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var commandIsDown = false
@@ -16,9 +18,14 @@ final class CommandPressInterceptor {
     private(set) var isEnabled = false
     private let logger = Logger(subsystem: "com.iapp.launcher", category: "shortcut")
 
-    init(action: @escaping () -> Void, commandDownAction: @escaping () -> Bool = { false }) {
+    init(
+        action: @escaping () -> Void,
+        commandDownAction: @escaping () -> Bool = { false },
+        launcherKeyAction: @escaping (Int64, String?) -> Bool = { _, _ in false }
+    ) {
         self.action = action
         self.commandDownAction = commandDownAction
+        self.launcherKeyAction = launcherKeyAction
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
         guard AXIsProcessTrustedWithOptions(options) else { return }
         // Input Monitoring is a separate TCC permission on current macOS.
@@ -54,26 +61,30 @@ final class CommandPressInterceptor {
     private static let handleEvent: CGEventTapCallBack = { _, type, event, userInfo in
         guard let userInfo else { return Unmanaged.passUnretained(event) }
         let owner = Unmanaged<CommandPressInterceptor>.fromOpaque(userInfo).takeUnretainedValue()
-        owner.process(type: type, event: event)
-        return Unmanaged.passUnretained(event)
+        return owner.process(type: type, event: event) ? nil : Unmanaged.passUnretained(event)
     }
 
-    private func process(type: CGEventType, event: CGEvent) {
+    private func process(type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-            return
+            return false
         }
 
         if (type == .keyDown || type == .leftMouseDown || type == .rightMouseDown || type == .otherMouseDown),
             commandIsDown
         {
             commandWasUsed = true
-            return
+            return false
         }
-        guard type == .flagsChanged else { return }
+        if type == .keyDown {
+            let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
+            let text = NSEvent(cgEvent: event)?.characters
+            return launcherKeyAction(keyCode, text)
+        }
+        guard type == .flagsChanged else { return false }
 
         let key = event.getIntegerValueField(.keyboardEventKeycode)
-        guard key == Int64(kVK_Command) || key == Int64(kVK_RightCommand) else { return }
+        guard key == Int64(kVK_Command) || key == Int64(kVK_RightCommand) else { return false }
         if event.flags.contains(.maskCommand) {
             commandIsDown = true
             commandWasUsed = false
@@ -87,5 +98,6 @@ final class CommandPressInterceptor {
             }
             suppressReleaseAction = false
         }
+        return false
     }
 }

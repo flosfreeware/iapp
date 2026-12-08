@@ -20,7 +20,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory) // no Dock icon and no menu-bar item
         commandPressInterceptor = CommandPressInterceptor(
             action: { [weak self] in self?.launcher.toggle() },
-            commandDownAction: { [weak self] in self?.launcher.hideIfVisible() ?? false }
+            commandDownAction: { [weak self] in self?.launcher.hideIfVisible() ?? false },
+            launcherKeyAction: { [weak self] keyCode, text in
+                self?.launcher.handleKey(keyCode: keyCode, text: text) ?? false
+            }
         )
 
         if InstallationState.isFirstLaunch {
