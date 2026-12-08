@@ -192,7 +192,7 @@ private struct LauncherView: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .fill(.regularMaterial)
 
-            VStack(alignment: .leading, spacing: 7) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 12) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 20, weight: .medium))
@@ -242,7 +242,7 @@ private struct LauncherView: View {
             }
             .padding(.horizontal, 16)
             .padding(.top, 15)
-            .padding(.bottom, isExpanded ? 10 : 15)
+            .padding(.bottom, isExpanded ? 14 : 15)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: 560, height: isExpanded ? 96 : 64)
