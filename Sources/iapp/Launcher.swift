@@ -213,7 +213,7 @@ private struct LauncherTextField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Search applications"
+        field.placeholderString = "Search application"
         let baseFont = NSFont.systemFont(ofSize: 27, weight: .regular)
         field.font = NSFont(descriptor: baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor, size: 27)
         field.isBordered = false
