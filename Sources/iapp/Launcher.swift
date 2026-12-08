@@ -31,29 +31,34 @@ final class LauncherController {
         guard !launcherIsVisible else { return }
         let model = LauncherModel(dismiss: { [weak self] in self?.hide() })
         self.model = model
-        let panel = LauncherPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 132),
-            styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        panel.level = .statusBar
-        panel.isFloatingPanel = true
-        panel.becomesKeyOnlyIfNeeded = true
-        // This is a non-activating panel: hiding when iapp is inactive would
-        // make it disappear immediately after the global shortcut opens it.
-        panel.hidesOnDeactivate = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.backgroundColor = .clear
-        panel.isOpaque = false
-        panel.hasShadow = true
+        let panel: LauncherPanel
+        if let existingPanel = self.panel {
+            panel = existingPanel
+        } else {
+            panel = LauncherPanel(
+                contentRect: NSRect(x: 0, y: 0, width: 560, height: 132),
+                styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
+            panel.level = .statusBar
+            panel.isFloatingPanel = true
+            panel.becomesKeyOnlyIfNeeded = true
+            // This is a non-activating panel: hiding when iapp is inactive would
+            // make it disappear immediately after the global shortcut opens it.
+            panel.hidesOnDeactivate = false
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.backgroundColor = .clear
+            panel.isOpaque = false
+            panel.hasShadow = true
+            panel.cancelHandler = { [weak self] in self?.hide() }
+            panel.resignHandler = { [weak self] in self?.hide() }
+            self.panel = panel
+        }
         panel.alphaValue = 1
         panel.ignoresMouseEvents = false
-        panel.cancelHandler = { [weak self] in self?.hide() }
-        panel.resignHandler = { [weak self] in self?.hide() }
         panel.contentView = NSHostingView(rootView: LauncherView(model: model))
         panel.center()
-        self.panel = panel
         launcherIsVisible = true
         scanGeneration &+= 1
         let currentScanGeneration = scanGeneration
@@ -83,22 +88,18 @@ final class LauncherController {
     }
 
     func hide() {
+        guard launcherIsVisible else { return }
         let startedAt = Date()
         scanGeneration &+= 1
         launcherIsVisible = false
-        // `orderOut` occasionally blocks in the WindowServer for ~3 seconds.
-        // Remove the launcher from view and hit-testing first, so Command and
-        // Escape always feel immediate; order it out after this turn returns.
+        // `orderOut` can block in the WindowServer for several seconds. Keep
+        // one panel alive and make it invisible/non-key instead; this makes
+        // both closing and the immediately following reopen independent of
+        // that WindowServer round trip.
         panel?.alphaValue = 0
         panel?.ignoresMouseEvents = true
-        let hiddenGeneration = scanGeneration
-        let panelToOrderOut = panel
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self, weak panelToOrderOut] in
-            guard let self, !self.launcherIsVisible, self.scanGeneration == hiddenGeneration else { return }
-            let orderOutStartedAt = Date()
-            panelToOrderOut?.orderOut(nil)
-            self.logger.notice("Deferred panel order-out took \(Date().timeIntervalSince(orderOutStartedAt), format: .fixed(precision: 3), privacy: .public)s")
-        }
+        panel?.makeFirstResponder(nil)
+        panel?.resignKey()
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         if let workspaceActivationObserver {
