@@ -134,11 +134,17 @@ private struct LauncherView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            LauncherTextField(
-                text: $model.query,
-                submit: model.openMatch,
-                cancel: model.cancel
-            )
+            HStack(spacing: 12) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 20, weight: .medium))
+                    .foregroundStyle(.secondary)
+                LauncherTextField(
+                    text: $model.query,
+                    submit: model.openMatch,
+                    cancel: model.cancel
+                )
+                .frame(maxWidth: .infinity)
+            }
 
             if !model.query.isEmpty {
                 HStack(spacing: 8) {
@@ -207,8 +213,9 @@ private struct LauncherTextField: NSViewRepresentable {
 
     func makeNSView(context: Context) -> NSTextField {
         let field = NSTextField()
-        field.placeholderString = "Open an application…"
-        field.font = .systemFont(ofSize: 27)
+        field.placeholderString = "Search applications"
+        let baseFont = NSFont.systemFont(ofSize: 27, weight: .regular)
+        field.font = NSFont(descriptor: baseFont.fontDescriptor.withDesign(.rounded) ?? baseFont.fontDescriptor, size: 27)
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
