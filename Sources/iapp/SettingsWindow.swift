@@ -1,5 +1,6 @@
 import AppKit
 import ApplicationServices
+import Carbon.HIToolbox
 import ServiceManagement
 import SwiftUI
 
@@ -24,6 +25,7 @@ enum InstallationState {
 
 final class SettingsWindowController: NSWindowController {
     private var installation = false
+    private var closeMonitor: Any?
 
     func showInstallation() {
         installation = true
@@ -52,7 +54,19 @@ final class SettingsWindowController: NSWindowController {
     override func showWindow(_ sender: Any?) {
         if window == nil { loadWindow() }
         window?.contentView = NSHostingView(rootView: SettingsView(installation: installation, close: { [weak self] in self?.close() }))
+        if let closeMonitor { NSEvent.removeMonitor(closeMonitor) }
+        closeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard event.modifierFlags.contains(.command), event.keyCode == UInt16(kVK_ANSI_W) else { return event }
+            self?.close()
+            return nil
+        }
         super.showWindow(sender)
+    }
+
+    override func close() {
+        if let closeMonitor { NSEvent.removeMonitor(closeMonitor) }
+        closeMonitor = nil
+        super.close()
     }
 }
 
