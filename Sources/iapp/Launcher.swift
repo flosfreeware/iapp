@@ -88,7 +88,11 @@ final class LauncherController {
         let isInvisible = InvisibleSearchMode.isEnabled && !forceVisible
         panel.alphaValue = isInvisible ? 0 : 1
         panel.ignoresMouseEvents = isInvisible
-        panel.contentView = NSHostingView(rootView: LauncherView(model: model))
+        panel.contentView = NSHostingView(
+            rootView: LauncherView(model: model)
+                .padding(.top, 34)
+                .frame(width: 560, height: 132, alignment: .top)
+        )
         panel.center()
         launcherIsVisible = true
         scanGeneration &+= 1
@@ -237,7 +241,8 @@ private struct LauncherView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, isExpanded ? 12 : 15)
+            .padding(.top, 15)
+            .padding(.bottom, isExpanded ? 10 : 15)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: 560, height: isExpanded ? 96 : 64)
