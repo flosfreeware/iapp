@@ -1,4 +1,4 @@
-.PHONY: build test dev release release-dmg notarize-dmg install-dev install-release uninstall
+.PHONY: build test dev release release-dmg notarize-dmg publish-release install-dev install-release uninstall
 
 build:
 	swift build
@@ -17,6 +17,9 @@ release-dmg:
 
 notarize-dmg:
 	./scripts/notarize-dmg.sh
+
+publish-release:
+	./scripts/publish-release.sh
 
 install-dev:
 	./scripts/install.sh debug
