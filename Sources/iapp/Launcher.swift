@@ -47,6 +47,8 @@ final class LauncherController {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = true
+        panel.alphaValue = 1
+        panel.ignoresMouseEvents = false
         panel.cancelHandler = { [weak self] in self?.hide() }
         panel.resignHandler = { [weak self] in self?.hide() }
         panel.contentView = NSHostingView(rootView: LauncherView(model: model))
@@ -83,8 +85,20 @@ final class LauncherController {
     func hide() {
         let startedAt = Date()
         scanGeneration &+= 1
-        panel?.orderOut(nil)
         launcherIsVisible = false
+        // `orderOut` occasionally blocks in the WindowServer for ~3 seconds.
+        // Remove the launcher from view and hit-testing first, so Command and
+        // Escape always feel immediate; order it out after this turn returns.
+        panel?.alphaValue = 0
+        panel?.ignoresMouseEvents = true
+        let hiddenGeneration = scanGeneration
+        let panelToOrderOut = panel
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(50)) { [weak self, weak panelToOrderOut] in
+            guard let self, !self.launcherIsVisible, self.scanGeneration == hiddenGeneration else { return }
+            let orderOutStartedAt = Date()
+            panelToOrderOut?.orderOut(nil)
+            self.logger.notice("Deferred panel order-out took \(Date().timeIntervalSince(orderOutStartedAt), format: .fixed(precision: 3), privacy: .public)s")
+        }
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         if let workspaceActivationObserver {
