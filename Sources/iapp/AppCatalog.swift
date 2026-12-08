@@ -64,7 +64,7 @@ final class AppCatalog {
         // helpers and agents, so index it without scanning that noisy directory.
         register(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"), into: &found)
         let apps = found.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
-        logger.debug("Catalog scan found \(apps.count, privacy: .public) apps in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
+        logger.notice("Catalog scan found \(apps.count, privacy: .public) apps in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
         return apps
     }
 

@@ -78,11 +78,11 @@ final class CommandPressInterceptor {
             commandIsDown = true
             commandWasUsed = false
             suppressReleaseAction = commandDownAction()
-            logger.debug("Command down; immediate close=\(self.suppressReleaseAction, privacy: .public)")
+            logger.notice("Command down; immediate close=\(self.suppressReleaseAction, privacy: .public)")
         } else if commandIsDown {
             commandIsDown = false
             if !commandWasUsed && !suppressReleaseAction {
-                logger.debug("Command released alone; toggling search bar")
+                logger.notice("Command released alone; toggling search bar")
                 DispatchQueue.main.async { self.action() }
             }
             suppressReleaseAction = false

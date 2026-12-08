@@ -9,6 +9,7 @@ final class LauncherController {
     private var escapeMonitor: Any?
     private var workspaceActivationObserver: NSObjectProtocol?
     private var launcherIsVisible = false
+    private var scanGeneration = 0
     private let logger = Logger(subsystem: "com.iapp.launcher", category: "launcher")
 
     func toggle() {
@@ -52,6 +53,8 @@ final class LauncherController {
         panel.center()
         self.panel = panel
         launcherIsVisible = true
+        scanGeneration &+= 1
+        let currentScanGeneration = scanGeneration
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard event.keyCode == 53 else { return event } // kVK_Escape
@@ -66,16 +69,20 @@ final class LauncherController {
             self?.hide()
         }
         panel.makeKeyAndOrderFront(nil)
-        logger.debug("Search bar opened")
+        logger.notice("Search bar opened")
+        let catalog = catalog
         DispatchQueue.global(qos: .utility).async { [weak self, weak model] in
-            guard let self else { return }
-            let apps = self.catalog.scan()
-            DispatchQueue.main.async { model?.replaceApps(apps) }
+            let apps = catalog.scan()
+            DispatchQueue.main.async {
+                guard let self, self.launcherIsVisible, self.scanGeneration == currentScanGeneration else { return }
+                model?.replaceApps(apps)
+            }
         }
     }
 
     func hide() {
         let startedAt = Date()
+        scanGeneration &+= 1
         panel?.orderOut(nil)
         launcherIsVisible = false
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
@@ -84,7 +91,7 @@ final class LauncherController {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceActivationObserver)
         }
         workspaceActivationObserver = nil
-        logger.debug("Search bar closed in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
+        logger.notice("Search bar closed in \(Date().timeIntervalSince(startedAt), format: .fixed(precision: 3), privacy: .public)s")
     }
 }
 
@@ -93,6 +100,7 @@ final class LauncherModel: ObservableObject {
     @Published private(set) var match: LaunchableApp?
     private var apps: [LaunchableApp] = []
     private let dismiss: () -> Void
+    private let logger = Logger(subsystem: "com.iapp.launcher", category: "launcher")
 
     init(dismiss: @escaping () -> Void) {
         self.dismiss = dismiss
@@ -101,11 +109,17 @@ final class LauncherModel: ObservableObject {
 
     func openMatch() {
         guard let match else { return }
-        NSWorkspace.shared.openApplication(at: match.url, configuration: .init()) { _, _ in }
+        logger.notice("Opening selected app: \(match.name, privacy: .public)")
         dismiss()
+        DispatchQueue.main.async {
+            NSWorkspace.shared.openApplication(at: match.url, configuration: .init()) { _, _ in }
+        }
     }
 
-    func cancel() { dismiss() }
+    func cancel() {
+        logger.notice("Escape requested search-bar close")
+        dismiss()
+    }
 
     func replaceApps(_ apps: [LaunchableApp]) {
         self.apps = apps
