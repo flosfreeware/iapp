@@ -70,13 +70,17 @@ final class AppCatalog {
 
     private func register(_ url: URL, into apps: inout [String: LaunchableApp]) {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let bundle = Bundle(url: url)
-        let key = bundle?.bundleIdentifier ?? url.resolvingSymlinksInPath().path
+        // Some system apps (notably Safari) appear in /Applications as a
+        // symlink. Use the actual bundle for opening and icon lookup so AppKit
+        // does not draw the alias-arrow badge over the app icon.
+        let resolvedURL = url.resolvingSymlinksInPath()
+        let bundle = Bundle(url: resolvedURL)
+        let key = bundle?.bundleIdentifier ?? resolvedURL.path
         guard apps[key] == nil else { return }
         // The bundle filename carries the user-facing product name. Some apps
         // (notably Visual Studio Code) use a terse internal display name such
         // as “Code”, which makes their full product name unsearchable.
-        let name = url.deletingPathExtension().lastPathComponent
+        let name = resolvedURL.deletingPathExtension().lastPathComponent
         var searchNames = [name]
         for key in ["CFBundleDisplayName", "CFBundleName"] {
             if let value = bundle?.object(forInfoDictionaryKey: key) as? String { searchNames.append(value) }
@@ -86,7 +90,7 @@ final class AppCatalog {
         }
         apps[key] = LaunchableApp(
             name: name,
-            url: url,
+            url: resolvedURL,
             searchNames: Array(Set(searchNames))
         )
     }
