@@ -232,6 +232,7 @@ private struct LauncherTextField: NSViewRepresentable {
 
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var parent: LauncherTextField
+        private let logger = Logger(subsystem: "com.iapp.launcher", category: "input")
         init(_ parent: LauncherTextField) { self.parent = parent }
 
         func controlTextDidChange(_ notification: Notification) {
@@ -242,9 +243,21 @@ private struct LauncherTextField: NSViewRepresentable {
         @objc func submit() { parent.submit() }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-            guard commandSelector == #selector(NSResponder.cancelOperation(_:)) else { return false }
-            parent.cancel()
-            return true
+            switch commandSelector {
+            case #selector(NSResponder.insertNewline(_:)):
+                // Handle Return here instead of relying on NSTextField's
+                // end-editing target/action path, which can be delayed for a
+                // non-activating panel under system load.
+                logger.notice("Return received; opening match immediately")
+                parent.submit()
+                return true
+            case #selector(NSResponder.cancelOperation(_:)):
+                logger.notice("Escape received; closing immediately")
+                parent.cancel()
+                return true
+            default:
+                return false
+            }
         }
     }
 }
