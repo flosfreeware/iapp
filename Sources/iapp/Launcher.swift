@@ -34,21 +34,26 @@ final class LauncherController {
 
     /// Returns true when iapp consumed the key instead of the foreground app.
     func handleKey(keyCode: Int64, text: String?) -> Bool {
-        guard launcherIsVisible, !NSEvent.modifierFlags.contains(.command) else { return false }
-        switch keyCode {
-        case 53: // Escape
+        guard launcherIsVisible else { return false }
+        switch LauncherKeyAction.resolve(
+            keyCode: keyCode,
+            text: text,
+            commandHeld: NSEvent.modifierFlags.contains(.command)
+        ) {
+        case .dismiss:
             model?.cancel()
             return true
-        case 36, 76: // Return and keypad Enter
+        case .submit:
             model?.openMatch()
             return true
-        case 51: // Delete
+        case .deleteBackward:
             model?.deleteBackward()
             return true
-        default:
-            guard let text, !text.isEmpty, text.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else { return false }
+        case .append(let text):
             model?.append(text)
             return true
+        case .ignore:
+            return false
         }
     }
 
@@ -133,6 +138,7 @@ final class LauncherModel: ObservableObject {
     private var apps: [LaunchableApp] = []
     private let dismiss: () -> Void
     private let logger = Logger(subsystem: "com.iapp.launcher", category: "launcher")
+    private var input = LauncherInput()
 
     init(dismiss: @escaping () -> Void) {
         self.dismiss = dismiss
@@ -153,11 +159,14 @@ final class LauncherModel: ObservableObject {
         dismiss()
     }
 
-    func append(_ text: String) { query += text }
+    func append(_ text: String) {
+        input.append(text)
+        query = input.query
+    }
 
     func deleteBackward() {
-        guard !query.isEmpty else { return }
-        query.removeLast()
+        input.deleteBackward()
+        query = input.query
     }
 
     func replaceApps(_ apps: [LaunchableApp]) {

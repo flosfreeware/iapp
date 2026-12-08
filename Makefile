@@ -1,7 +1,10 @@
-.PHONY: build dev release release-dmg notarize-dmg install-dev install-release uninstall
+.PHONY: build test dev release release-dmg notarize-dmg install-dev install-release uninstall
 
 build:
 	swift build
+
+test:
+	swift test
 
 dev:
 	./scripts/bundle.sh debug

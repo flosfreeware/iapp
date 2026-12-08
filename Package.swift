@@ -14,6 +14,11 @@ let package = Package(
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement")
             ]
+        ),
+        .testTarget(
+            name: "iappTests",
+            dependencies: ["iapp"],
+            path: "Tests/iappTests"
         )
     ]
 )
