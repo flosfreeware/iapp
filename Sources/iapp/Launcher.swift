@@ -16,8 +16,13 @@ final class LauncherController {
         if launcherIsVisible {
             hide()
         } else {
-            show()
+            show(forceVisible: false)
         }
+    }
+
+    func showFromApplication() {
+        if launcherIsVisible { hide() }
+        show(forceVisible: true)
     }
 
     /// Returns true when an already-visible search bar was dismissed.
@@ -27,7 +32,7 @@ final class LauncherController {
         return true
     }
 
-    func show() {
+    func show(forceVisible: Bool) {
         guard !launcherIsVisible else { return }
         let model = LauncherModel(dismiss: { [weak self] in self?.hide() })
         self.model = model
@@ -55,8 +60,9 @@ final class LauncherController {
             panel.resignHandler = { [weak self] in self?.hide() }
             self.panel = panel
         }
-        panel.alphaValue = 1
-        panel.ignoresMouseEvents = false
+        let isInvisible = InvisibleSearchMode.isEnabled && !forceVisible
+        panel.alphaValue = isInvisible ? 0 : 1
+        panel.ignoresMouseEvents = isInvisible
         panel.contentView = NSHostingView(rootView: LauncherView(model: model))
         panel.center()
         launcherIsVisible = true
@@ -76,7 +82,7 @@ final class LauncherController {
             self?.hide()
         }
         panel.makeKeyAndOrderFront(nil)
-        logger.notice("Search bar opened")
+        logger.notice("Search bar opened; invisible=\(isInvisible, privacy: .public)")
         let catalog = catalog
         DispatchQueue.global(qos: .utility).async { [weak self, weak model] in
             let apps = catalog.scan()

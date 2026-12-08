@@ -5,6 +5,7 @@ struct LaunchableApp: Hashable {
     let name: String
     let url: URL
     let searchNames: [String]
+    let isExcludedFromSearch: Bool
 }
 
 /// A fresh index is built whenever the search bar opens. Call `scan()` away
@@ -91,7 +92,8 @@ final class AppCatalog {
         apps[key] = LaunchableApp(
             name: name,
             url: resolvedURL,
-            searchNames: Array(Set(searchNames))
+            searchNames: Array(Set(searchNames)),
+            isExcludedFromSearch: false
         )
     }
 
