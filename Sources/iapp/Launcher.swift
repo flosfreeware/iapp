@@ -92,14 +92,13 @@ final class LauncherController {
         let startedAt = Date()
         scanGeneration &+= 1
         launcherIsVisible = false
-        // `orderOut` can block in the WindowServer for several seconds. Keep
-        // one panel alive and make it invisible/non-key instead; this makes
-        // both closing and the immediately following reopen independent of
-        // that WindowServer round trip.
+        // Window-server calls such as `orderOut` and `resignKey` can block for
+        // several seconds. The panel is non-activating; clearing its responder
+        // and making it invisible/non-interactive is enough to return control
+        // to the foreground app without that synchronous round trip.
         panel?.alphaValue = 0
         panel?.ignoresMouseEvents = true
         panel?.makeFirstResponder(nil)
-        panel?.resignKey()
         if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
         escapeMonitor = nil
         if let workspaceActivationObserver {
