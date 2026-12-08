@@ -212,6 +212,7 @@ private struct LauncherView: View {
                         }
                     }
                     .lineLimit(1)
+                    .frame(height: 34, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
