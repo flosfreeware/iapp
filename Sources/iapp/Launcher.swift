@@ -237,7 +237,7 @@ private struct LauncherView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .padding(.vertical, isExpanded ? 12 : 15)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .frame(width: 560, height: isExpanded ? 96 : 64)
