@@ -235,10 +235,10 @@ private struct LauncherView: View {
                     .frame(height: 30)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 17)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 12)
         }
-        .frame(width: 560, height: isExpanded ? 112 : 76)
+        .frame(width: 560, height: isExpanded ? 96 : 64)
     }
 }
 
