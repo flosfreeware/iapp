@@ -35,10 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            // Finder launches and opening iapp through the launcher are the
-            // same macOS reopen event. Preserve iapp's settings window and
-            // make the next Command search visible as the safe escape hatch.
-            InvisibleSearchMode.isEnabled = false
             info.showInfo()
         }
         return true
