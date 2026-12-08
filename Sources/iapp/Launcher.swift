@@ -232,6 +232,7 @@ private struct LauncherView: View {
                     }
                     .font(.system(size: 16, weight: .medium))
                     .foregroundStyle(model.match == nil ? .secondary : .primary)
+                    .frame(height: 30)
                 }
             }
             .padding(.horizontal, 20)
